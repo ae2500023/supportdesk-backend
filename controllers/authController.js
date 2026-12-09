@@ -10,7 +10,8 @@ const { createSession, setSessionCookie } = require('../utils/session');
 const { logActivity } = require('../utils/activityLog');
 
 const registerUser = async (req, res) => {
-    const { username, email, password } = req.body;
+    // req.body is undefined when no JSON is sent, so fall back to an empty object
+    const { username, email, password } = req.body || {};
 
     // 1. Validate username (trimmed, but keep its case)
     const usernameError = validateUsername(username);
