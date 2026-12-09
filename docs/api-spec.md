@@ -6,7 +6,7 @@ All requests and responses use JSON. The frontend runs on `http://127.0.0.1:5500
 
 ## How login works
 
-When a user logs in, the server creates a random session ID and stores it in the MySQL table `SESSIONS`. The browser only gets a cookie called `sid` that holds this ID, nothing else about the user. If "remember me" is ticked, the cookie lasts 30 days and the session row expires after 30 days. If it is not ticked, the cookie has no `maxAge` (it is deleted when the browser closes) and the row expires after 1 day. The cookie is `httpOnly` (JavaScript cannot read it), `sameSite: 'lax'` (it is not sent on cross-site requests) and `secure` is taken from `COOKIE_SECURE` in `.env` (true only when served over HTTPS). Logout deletes the session row.
+When a user logs in, the server creates a random session ID and stores it in the MySQL table `SESSIONS`. The browser only gets a cookie called `sid` that holds this ID, nothing else about the user. If "remember me" is ticked, the cookie lasts 30 days and the session row expires after 30 days. If it is not ticked, the cookie has no `maxAge` (it is deleted when the browser closes) and the row expires after 1 day. The cookie is `httpOnly` (JavaScript cannot read it), `sameSite: 'lax'` (other sites cannot send it with their own forms or fetch calls, only when the user follows a normal link to us) and `secure` is taken from `COOKIE_SECURE` in `.env` (true only when served over HTTPS). Logout deletes the session row.
 
 The non-sensitive `theme` cookie also exists, so the page can read the theme before the API answers.
 
@@ -188,8 +188,8 @@ Success (200):
 ```
 
 Errors:
-- 400: a field is missing or the new password is too weak.
-- 401: not logged in, or the current password is wrong.
+- 400: a field is missing, the new password is too weak, or the current password is wrong.
+- 401: not logged in.
 
 ### PUT /profile/theme
 
