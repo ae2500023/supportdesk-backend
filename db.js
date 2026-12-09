@@ -1,0 +1,31 @@
+const mysql = require('mysql2/promise');
+const dotenv = require('dotenv');
+dotenv.config();
+
+// One pool shared by the whole app, settings come from .env
+const db = mysql.createPool({
+    host: process.env.DB_HOST,
+    port: 3306,
+    user: process.env.DB_USER,
+    password: process.env.DB_PASSWORD,
+    database: process.env.DB_NAME
+});
+
+// Create User Table
+// PASSWORD holds the bcrypt hash, never the real password
+const createUserTable = `CREATE TABLE IF NOT EXISTS USERS (
+        ID INT AUTO_INCREMENT PRIMARY KEY,
+        USERNAME VARCHAR(100) NOT NULL,
+        EMAIL VARCHAR(255) UNIQUE NOT NULL,
+        PASSWORD VARCHAR(255) NOT NULL,
+        ROLE ENUM('user', 'agent', 'admin') NOT NULL DEFAULT 'user',
+        IS_ACTIVE BOOLEAN NOT NULL DEFAULT TRUE,
+        THEME ENUM('light', 'dark') NOT NULL DEFAULT 'light',
+        CREATED_AT DATETIME DEFAULT CURRENT_TIMESTAMP
+    )
+`;
+
+module.exports = {
+    db,
+    createUserTable
+};

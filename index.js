@@ -1,0 +1,23 @@
+const express = require('express');
+const cookieParser = require('cookie-parser');
+const cors = require('cors');
+
+// Create an instance of the Express application
+const app = express();
+
+// No global rate limiter here: the pages poll the API every few seconds,
+// so limits go on the login routes only, later
+app.use(express.json());
+app.use(cors({
+  origin: 'http://127.0.0.1:5500',
+  credentials: true
+}));
+app.use(cookieParser());
+
+app.get('/', (req, res) => {
+  res.json({ message: 'SupportDesk API is running' });
+});
+
+module.exports = {
+  app,
+};
