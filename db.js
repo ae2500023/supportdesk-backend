@@ -25,7 +25,20 @@ const createUserTable = `CREATE TABLE IF NOT EXISTS USERS (
     )
 `;
 
+// Create Session Table
+// One row per logged in browser, deleted on logout or when the user is deactivated
+const createSessionTable = `CREATE TABLE IF NOT EXISTS SESSIONS (
+        ID VARCHAR(64) PRIMARY KEY,
+        USER_ID INT NOT NULL,
+        REMEMBER_ME BOOLEAN NOT NULL DEFAULT FALSE,
+        EXPIRES_AT DATETIME NOT NULL,
+        CREATED_AT DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (USER_ID) REFERENCES USERS(ID) ON DELETE CASCADE
+    )
+`;
+
 module.exports = {
     db,
-    createUserTable
+    createUserTable,
+    createSessionTable
 };
