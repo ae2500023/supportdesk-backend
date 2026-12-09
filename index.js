@@ -1,6 +1,7 @@
 const express = require('express');
 const cookieParser = require('cookie-parser');
 const cors = require('cors');
+const authRouter = require('./routes/authRoutes');
 
 // Create an instance of the Express application
 const app = express();
@@ -17,6 +18,8 @@ app.use(cookieParser());
 app.get('/', (req, res) => {
   res.json({ message: 'SupportDesk API is running' });
 });
+
+app.use('/auth', authRouter);
 
 module.exports = {
   app,
