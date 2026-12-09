@@ -37,8 +37,22 @@ const createSessionTable = `CREATE TABLE IF NOT EXISTS SESSIONS (
     )
 `;
 
+// Create Activity Log Table
+// USER_ID becomes NULL if the user is deleted, so the log history is kept
+const createActivityLogTable = `CREATE TABLE IF NOT EXISTS ACTIVITY_LOGS (
+        ID INT AUTO_INCREMENT PRIMARY KEY,
+        USER_ID INT NULL,
+        ACTION VARCHAR(50) NOT NULL,
+        DETAILS VARCHAR(255),
+        IP_ADDRESS VARCHAR(45),
+        CREATED_AT DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (USER_ID) REFERENCES USERS(ID) ON DELETE SET NULL
+    )
+`;
+
 module.exports = {
     db,
     createUserTable,
-    createSessionTable
+    createSessionTable,
+    createActivityLogTable
 };
