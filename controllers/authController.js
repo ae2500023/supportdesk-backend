@@ -6,7 +6,11 @@ const {
     validatePassword,
     validateUsername
 } = require('../utils/validators');
-const { createSession, setSessionCookie } = require('../utils/session');
+const {
+    createSession,
+    setSessionCookie,
+    deleteExpiredSessions
+} = require('../utils/session');
 const { logActivity } = require('../utils/activityLog');
 
 const registerUser = async (req, res) => {
@@ -78,6 +82,77 @@ const registerUser = async (req, res) => {
     }
 };
 
+const loginUser = async (req, res) => {
+    const { email, password, rememberMe } = req.body || {};
+
+    // 1. Both fields are needed, and they must be strings
+    const cleanEmail = sanitizeInput(email);
+    if (!cleanEmail || typeof password !== 'string' || !password) {
+        return res.status(400).json({ message: 'Email and password are required' });
+    }
+
+    // Only a real true counts, so "false" or "yes" from a bad client never remembers the user
+    const remember = rememberMe === true;
+
+    try {
+        // 2. ? placeholders keep the email out of the SQL string
+        const query = `
+            SELECT ID, USERNAME, EMAIL, PASSWORD, ROLE, IS_ACTIVE, THEME
+            FROM USERS
+            WHERE EMAIL = ?
+        `;
+        const [rows] = await db.query(query, [cleanEmail]);
+        const user = rows[0];
+
+        // 3. Same message for an unknown email and a wrong password,
+        // so nobody can find out which emails have an account
+        if (!user) {
+            await logActivity(null, 'LOGIN_FAILED', 'Wrong email or password for ' + cleanEmail, req.ip);
+            return res.status(401).json({ message: 'Invalid email or password.' });
+        }
+
+        // bcrypt.compare hashes the typed password and compares it with the stored hash
+        const passwordMatches = await bcrypt.compare(password, user.PASSWORD);
+        if (!passwordMatches) {
+            await logActivity(user.ID, 'LOGIN_FAILED', 'Wrong email or password for ' + cleanEmail, req.ip);
+            return res.status(401).json({ message: 'Invalid email or password.' });
+        }
+
+        // 4. Deactivated accounts cannot log in even with the right password
+        if (!user.IS_ACTIVE) {
+            await logActivity(user.ID, 'LOGIN_BLOCKED', 'Deactivated account tried to log in', req.ip);
+            return res.status(403).json({
+                message: 'This account has been deactivated. Please contact support.'
+            });
+        }
+
+        // 5. Create the session row and send the cookie that holds only its ID
+        await deleteExpiredSessions();
+        const sessionId = await createSession(user.ID, remember);
+        setSessionCookie(res, sessionId, remember);
+
+        let details = 'Logged in';
+        if (remember) {
+            details = 'Logged in (remember me)';
+        }
+        await logActivity(user.ID, 'LOGIN_SUCCESS', details, req.ip);
+
+        return res.status(200).json({
+            message: 'Logged in successfully',
+            user: {
+                id: user.ID,
+                username: user.USERNAME,
+                email: user.EMAIL,
+                role: user.ROLE,
+                theme: user.THEME
+            }
+        });
+    } catch (error) {
+        return res.status(500).json({ message: 'Login error' });
+    }
+};
+
 module.exports = {
-    registerUser
+    registerUser,
+    loginUser
 };

@@ -1,9 +1,20 @@
 const express = require('express');
-const { registerUser } = require('../controllers/authController');
+const rateLimit = require('express-rate-limit');
+const { registerUser, loginUser } = require('../controllers/authController');
 
 const authRouter = express.Router();
 
+// Slows down password guessing: 10 tries per IP every 15 minutes
+const authLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 10,
+    message: { message: 'Too many attempts, please try again in 15 minutes.' }
+});
+
 // Register a new user
-authRouter.post('/register', registerUser);
+authRouter.post('/register', authLimiter, registerUser);
+
+// Log in (rememberMe in the body makes the session last 30 days)
+authRouter.post('/login', authLimiter, loginUser);
 
 module.exports = authRouter;
