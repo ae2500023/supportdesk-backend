@@ -9,6 +9,8 @@ const {
 const {
     createSession,
     setSessionCookie,
+    clearSessionCookie,
+    deleteSession,
     deleteExpiredSessions
 } = require('../utils/session');
 const { logActivity } = require('../utils/activityLog');
@@ -152,7 +154,28 @@ const loginUser = async (req, res) => {
     }
 };
 
+// verifySession already found the user, so we only send it back
+const getMe = async (req, res) => {
+    return res.status(200).json({ user: req.user });
+};
+
+const logoutUser = async (req, res) => {
+    try {
+        // Deleting the row means the old cookie is useless even if someone copied it
+        await deleteSession(req.sessionId);
+        clearSessionCookie(res);
+
+        await logActivity(req.user.id, 'LOGOUT', 'Logged out', req.ip);
+
+        return res.status(200).json({ message: 'Logged out' });
+    } catch (error) {
+        return res.status(500).json({ message: 'Logout error' });
+    }
+};
+
 module.exports = {
     registerUser,
-    loginUser
+    loginUser,
+    getMe,
+    logoutUser
 };
