@@ -4,6 +4,7 @@ const cors = require('cors');
 const authRouter = require('./routes/authRoutes');
 const profileRouter = require('./routes/profileRoutes');
 const categoryRouter = require('./routes/categoryRoutes');
+const ticketRouter = require('./routes/ticketRoutes');
 
 // Create an instance of the Express application
 const app = express();
@@ -24,6 +25,7 @@ app.get('/', (req, res) => {
 app.use('/auth', authRouter);
 app.use('/profile', profileRouter);
 app.use('/categories', categoryRouter);
+app.use('/tickets', ticketRouter);
 
 module.exports = {
   app,
