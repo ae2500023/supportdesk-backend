@@ -1,6 +1,14 @@
 const { app } = require('./index.js');
-const { db, createUserTable, createSessionTable, createActivityLogTable } = require('./db.js');
-const { createDefaultAdmin } = require('./utils/seed.js');
+const {
+  db,
+  createUserTable,
+  createSessionTable,
+  createActivityLogTable,
+  createCategoryTable,
+  createTicketTable,
+  createReplyTable
+} = require('./db.js');
+const { createDefaultAdmin, createDefaultCategories } = require('./utils/seed.js');
 const dotenv = require('dotenv');
 dotenv.config();
 
@@ -17,8 +25,20 @@ async function startServer() {
     await db.query(createActivityLogTable);
     console.log('Activity log table created or already exists.');
 
+    // TICKETS points at USERS and CATEGORIES, so categories come first
+    await db.query(createCategoryTable);
+    console.log('Categories table created or already exists.');
+
+    await db.query(createTicketTable);
+    console.log('Tickets table created or already exists.');
+
+    // REPLIES points at TICKETS, so it is created after it
+    await db.query(createReplyTable);
+    console.log('Replies table created or already exists.');
+
     // Needs the USERS table, so it runs after the tables are created
     await createDefaultAdmin();
+    await createDefaultCategories();
 
     app.listen(process.env.PORT, process.env.HOSTNAME, () => {
       console.log(`Server is running at http://${process.env.HOSTNAME}:${process.env.PORT}`);
