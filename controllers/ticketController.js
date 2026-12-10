@@ -1,5 +1,5 @@
 const { db } = require('../db');
-const { STATUSES, PRIORITIES } = require('../utils/ticketRules');
+const { STATUSES, PRIORITIES, canSeeTicket } = require('../utils/ticketRules');
 
 // A customer opens a new support ticket
 const createTicket = async (req, res) => {
@@ -149,7 +149,64 @@ const getTickets = async (req, res) => {
     }
 };
 
+// Loads one ticket with the same JOINs as the list, other tasks can reuse this
+const findTicket = async (id) => {
+    const query = `
+        SELECT TICKETS.ID, TICKETS.TITLE, TICKETS.DESCRIPTION, TICKETS.PRIORITY, TICKETS.STATUS,
+            TICKETS.CREATED_AT, TICKETS.UPDATED_AT, TICKETS.CATEGORY_ID,
+            TICKETS.USER_ID, TICKETS.ASSIGNED_TO,
+            CATEGORIES.NAME AS CATEGORY_NAME,
+            CUSTOMER.USERNAME AS CUSTOMER_NAME,
+            AGENT.USERNAME AS AGENT_NAME
+        FROM TICKETS
+        JOIN USERS AS CUSTOMER ON CUSTOMER.ID = TICKETS.USER_ID
+        LEFT JOIN USERS AS AGENT ON AGENT.ID = TICKETS.ASSIGNED_TO
+        LEFT JOIN CATEGORIES ON CATEGORIES.ID = TICKETS.CATEGORY_ID
+        WHERE TICKETS.ID = ?
+    `;
+    const [rows] = await db.query(query, [id]);
+    return rows[0];
+};
+
+// Show one ticket with its conversation
+const getTicketById = async (req, res) => {
+    const id = Number(req.params.id);
+
+    if (!Number.isSafeInteger(id) || id <= 0) {
+        return res.status(400).json({ message: 'Invalid ticket ID' });
+    }
+
+    try {
+        const ticket = await findTicket(id);
+
+        if (!ticket) {
+            return res.status(404).json({ message: 'Ticket not found' });
+        }
+
+        // The role and owner check is done here, after the ticket is loaded
+        if (!canSeeTicket(req.user, ticket)) {
+            return res.status(403).json({ message: 'You cannot view this ticket' });
+        }
+
+        // Oldest reply first so the conversation reads from top to bottom
+        const repliesQuery = `
+            SELECT REPLIES.ID, REPLIES.MESSAGE, REPLIES.CREATED_AT, USERS.USERNAME, USERS.ROLE
+            FROM REPLIES
+            JOIN USERS ON USERS.ID = REPLIES.USER_ID
+            WHERE REPLIES.TICKET_ID = ?
+            ORDER BY REPLIES.CREATED_AT ASC, REPLIES.ID ASC
+        `;
+        const [replies] = await db.query(repliesQuery, [id]);
+
+        return res.status(200).json({ data: { ticket, replies } });
+    } catch (error) {
+        return res.status(500).json({ message: 'Database error' });
+    }
+};
+
 module.exports = {
     createTicket,
-    getTickets
+    getTickets,
+    getTicketById,
+    findTicket
 };
