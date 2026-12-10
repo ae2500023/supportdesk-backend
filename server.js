@@ -6,7 +6,8 @@ const {
   createActivityLogTable,
   createCategoryTable,
   createTicketTable,
-  createReplyTable
+  createReplyTable,
+  createNotificationTable
 } = require('./db.js');
 const { createDefaultAdmin, createDefaultCategories } = require('./utils/seed.js');
 const dotenv = require('dotenv');
@@ -35,6 +36,10 @@ async function startServer() {
     // REPLIES points at TICKETS, so it is created after it
     await db.query(createReplyTable);
     console.log('Replies table created or already exists.');
+
+    // NOTIFICATIONS points at USERS and TICKETS, so it comes after both
+    await db.query(createNotificationTable);
+    console.log('Notifications table created or already exists.');
 
     // Needs the USERS table, so it runs after the tables are created
     await createDefaultAdmin();

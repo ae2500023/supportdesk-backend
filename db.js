@@ -91,6 +91,19 @@ const createReplyTable = `CREATE TABLE IF NOT EXISTS REPLIES (
     )
 `;
 
+// Create Notification Table
+// Notifications are deleted together with their user or ticket
+const createNotificationTable = `CREATE TABLE IF NOT EXISTS NOTIFICATIONS (
+        ID INT AUTO_INCREMENT PRIMARY KEY,
+        USER_ID INT NOT NULL,
+        TICKET_ID INT NULL,
+        MESSAGE VARCHAR(255) NOT NULL,
+        IS_READ BOOLEAN NOT NULL DEFAULT FALSE,
+        CREATED_AT DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (USER_ID) REFERENCES USERS(ID) ON DELETE CASCADE,
+        FOREIGN KEY (TICKET_ID) REFERENCES TICKETS(ID) ON DELETE CASCADE
+    )`;
+
 module.exports = {
     db,
     createUserTable,
@@ -98,5 +111,6 @@ module.exports = {
     createActivityLogTable,
     createCategoryTable,
     createTicketTable,
-    createReplyTable
+    createReplyTable,
+    createNotificationTable
 };
