@@ -204,9 +204,58 @@ const getTicketById = async (req, res) => {
     }
 };
 
+// A customer or staff member adds a reply to a ticket
+const addReply = async (req, res) => {
+    const id = Number(req.params.id);
+
+    if (!Number.isSafeInteger(id) || id <= 0) {
+        return res.status(400).json({ message: 'Invalid ticket ID' });
+    }
+
+    const { message } = req.body || {};
+
+    if (typeof message !== 'string' || message.trim().length < 1 || message.trim().length > 2000) {
+        return res.status(400).json({ message: 'Message must be between 1 and 2000 characters' });
+    }
+    const cleanMessage = message.trim();
+
+    try {
+        const ticket = await findTicket(id);
+
+        if (!ticket) {
+            return res.status(404).json({ message: 'Ticket not found' });
+        }
+
+        // Same rule as viewing: only people who can see the ticket can reply to it
+        if (!canSeeTicket(req.user, ticket)) {
+            return res.status(403).json({ message: 'You cannot reply to this ticket' });
+        }
+
+        if (ticket.STATUS === 'Closed') {
+            return res.status(400).json({ message: 'This ticket is closed' });
+        }
+
+        const [result] = await db.query(
+            'INSERT INTO REPLIES (TICKET_ID, USER_ID, MESSAGE) VALUES (?, ?, ?)',
+            [id, req.user.id, cleanMessage]
+        );
+
+        // Touch UPDATED_AT so the ticket moves to the top of the lists, which are sorted by it
+        await db.query('UPDATE TICKETS SET UPDATED_AT = NOW() WHERE ID = ?', [id]);
+
+        return res.status(201).json({
+            message: 'Reply added',
+            data: { id: result.insertId }
+        });
+    } catch (error) {
+        return res.status(500).json({ message: 'Database error' });
+    }
+};
+
 module.exports = {
     createTicket,
     getTickets,
     getTicketById,
+    addReply,
     findTicket
 };
