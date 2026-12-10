@@ -1,5 +1,5 @@
 const express = require('express');
-const { getProfile, updateProfile } = require('../controllers/profileController');
+const { getProfile, updateProfile, changePassword } = require('../controllers/profileController');
 const { verifySession } = require('../middlewares/authMiddlewares');
 
 const profileRouter = express.Router();
@@ -9,5 +9,7 @@ profileRouter.get('/', verifySession, getProfile);
 
 // Edit my username and email
 profileRouter.put('/', verifySession, updateProfile);
+// Change my password (needs the current one)
+profileRouter.put('/password', verifySession, changePassword);
 
 module.exports = profileRouter;

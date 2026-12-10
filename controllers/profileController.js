@@ -1,7 +1,10 @@
+const bcrypt = require('bcrypt');
 const { db } = require('../db');
+const { logActivity } = require('../utils/activityLog');
 const {
     sanitizeInput,
     validateEmail,
+    validatePassword,
     validateUsername
 } = require('../utils/validators');
 
@@ -68,7 +71,57 @@ const updateProfile = async (req, res) => {
     }
 };
 
+// Changes the password of the logged in user
+const changePassword = async (req, res) => {
+    const { currentPassword, newPassword } = req.body || {};
+
+    if (typeof currentPassword !== 'string' || !currentPassword ||
+        typeof newPassword !== 'string' || !newPassword) {
+        return res.status(400).json({
+            message: 'Current password and new password are required'
+        });
+    }
+
+    try {
+        const [rows] = await db.query('SELECT PASSWORD FROM USERS WHERE ID = ?', [req.user.id]);
+        if (rows.length === 0) {
+            return res.status(404).json({ message: 'User not found' });
+        }
+
+        // The current password must be typed again, so a stolen open session cannot change it
+        const passwordMatches = await bcrypt.compare(currentPassword, rows[0].PASSWORD);
+        if (!passwordMatches) {
+            return res.status(400).json({ message: 'Current password is incorrect' });
+        }
+
+        const passwordError = validatePassword(newPassword);
+        if (passwordError) {
+            return res.status(400).json({ message: passwordError });
+        }
+        if (newPassword === currentPassword) {
+            return res.status(400).json({ message: 'New password must be different' });
+        }
+
+        const hashedPassword = await bcrypt.hash(newPassword, 12);
+        await db.query('UPDATE USERS SET PASSWORD = ? WHERE ID = ?', [hashedPassword, req.user.id]);
+
+        // Delete the other sessions so any other device is logged out,
+        // but keep this one so the user stays logged in here
+        await db.query('DELETE FROM SESSIONS WHERE USER_ID = ? AND ID <> ?', [
+            req.user.id,
+            req.sessionId
+        ]);
+
+        await logActivity(req.user.id, 'PASSWORD_CHANGED', 'Password changed', req.ip);
+
+        return res.status(200).json({ message: 'Password changed' });
+    } catch (error) {
+        return res.status(500).json({ message: 'Database error' });
+    }
+};
+
 module.exports = {
     getProfile,
-    updateProfile
+    updateProfile,
+    changePassword
 };
