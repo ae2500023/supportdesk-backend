@@ -1,5 +1,5 @@
 const { db } = require('../db');
-const { PRIORITIES } = require('../utils/ticketRules');
+const { STATUSES, PRIORITIES } = require('../utils/ticketRules');
 
 // A customer opens a new support ticket
 const createTicket = async (req, res) => {
@@ -68,6 +68,88 @@ const createTicket = async (req, res) => {
     }
 };
 
+// List tickets, the role decides which ones the user may see
+const getTickets = async (req, res) => {
+    const { search, status, priority, category } = req.query;
+
+    // Check the filters first so a bad value never reaches the database
+    if (status !== undefined && status !== '' && !STATUSES.includes(status)) {
+        return res.status(400).json({ message: 'Status must be one of: ' + STATUSES.join(', ') });
+    }
+    if (priority !== undefined && priority !== '' && !PRIORITIES.includes(priority)) {
+        return res.status(400).json({ message: 'Priority must be one of: ' + PRIORITIES.join(', ') });
+    }
+
+    let categoryId = null;
+    if (category !== undefined && category !== '') {
+        categoryId = Number(category);
+        if (!Number.isSafeInteger(categoryId) || categoryId <= 0) {
+            return res.status(400).json({ message: 'Category must be a positive number' });
+        }
+    }
+
+    if (search !== undefined && typeof search !== 'string') {
+        return res.status(400).json({ message: 'Search must be text' });
+    }
+
+    try {
+        let query = `
+            SELECT TICKETS.ID, TICKETS.TITLE, TICKETS.PRIORITY, TICKETS.STATUS,
+                TICKETS.CREATED_AT, TICKETS.UPDATED_AT, TICKETS.CATEGORY_ID,
+                CATEGORIES.NAME AS CATEGORY_NAME,
+                CUSTOMER.USERNAME AS CUSTOMER_NAME,
+                AGENT.USERNAME AS AGENT_NAME
+            FROM TICKETS
+            JOIN USERS AS CUSTOMER ON CUSTOMER.ID = TICKETS.USER_ID
+            LEFT JOIN USERS AS AGENT ON AGENT.ID = TICKETS.ASSIGNED_TO
+            LEFT JOIN CATEGORIES ON CATEGORIES.ID = TICKETS.CATEGORY_ID
+            WHERE 1 = 1
+        `;
+        const params = [];
+
+        // Customers see their own tickets, agents the assigned ones, admins everything
+        if (req.user.role === 'user') {
+            query += ' AND TICKETS.USER_ID = ?';
+            params.push(req.user.id);
+        } else if (req.user.role === 'agent') {
+            query += ' AND TICKETS.ASSIGNED_TO = ?';
+            params.push(req.user.id);
+        }
+
+        // The conditions are added to the string, but every value still goes through a ? placeholder
+        if (search !== undefined && search.trim() !== '') {
+            query += ' AND TICKETS.TITLE LIKE ?';
+            params.push(`%${search.trim()}%`);
+        }
+        if (status !== undefined && status !== '') {
+            query += ' AND TICKETS.STATUS = ?';
+            params.push(status);
+        }
+        if (priority !== undefined && priority !== '') {
+            query += ' AND TICKETS.PRIORITY = ?';
+            params.push(priority);
+        }
+        if (categoryId !== null) {
+            query += ' AND TICKETS.CATEGORY_ID = ?';
+            params.push(categoryId);
+        }
+
+        // Most recently changed tickets first
+        query += ' ORDER BY TICKETS.UPDATED_AT DESC';
+
+        const [rows] = await db.query(query, params);
+
+        return res.status(200).json({
+            status: 'success',
+            results: rows.length,
+            data: rows
+        });
+    } catch (error) {
+        return res.status(500).json({ message: 'Database error' });
+    }
+};
+
 module.exports = {
-    createTicket
+    createTicket,
+    getTickets
 };
