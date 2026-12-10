@@ -39,6 +39,26 @@ const createDefaultAdmin = async () => {
     }
 };
 
+// Fills CATEGORIES on the first start only, so categories the admin
+// deleted or renamed later do not come back after a restart.
+const createDefaultCategories = async () => {
+    try {
+        const [rows] = await db.query('SELECT COUNT(*) AS TOTAL FROM CATEGORIES');
+        if (rows[0].TOTAL > 0) {
+            return;
+        }
+
+        const names = ['General', 'Account', 'Billing', 'Technical'];
+        for (const name of names) {
+            await db.query('INSERT INTO CATEGORIES (NAME) VALUES (?)', [name]);
+        }
+        console.log('Default categories created');
+    } catch (error) {
+        console.error('Could not create the default categories:', error);
+    }
+};
+
 module.exports = {
-    createDefaultAdmin
+    createDefaultAdmin,
+    createDefaultCategories
 };
