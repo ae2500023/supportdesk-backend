@@ -9,6 +9,7 @@ const {
 const {
     createSession,
     setSessionCookie,
+    setThemeCookie,
     clearSessionCookie,
     deleteSession,
     deleteExpiredSessions
@@ -132,6 +133,8 @@ const loginUser = async (req, res) => {
         await deleteExpiredSessions();
         const sessionId = await createSession(user.ID, remember);
         setSessionCookie(res, sessionId, remember);
+        // Bring the saved theme back on this browser too
+        setThemeCookie(res, user.THEME);
 
         let details = 'Logged in';
         if (remember) {
