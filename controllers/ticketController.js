@@ -343,6 +343,55 @@ const updatePriority = async (req, res) => {
     }
 };
 
+// Assign a ticket to a support agent or unassign it, admin only (the route uses verifyAdmin)
+const assignTicket = async (req, res) => {
+    const id = Number(req.params.id);
+
+    if (!Number.isSafeInteger(id) || id <= 0) {
+        return res.status(400).json({ message: 'Invalid ticket ID' });
+    }
+
+    const { agentId } = req.body || {};
+
+    // null means unassign, anything else must be a positive whole number
+    if (agentId !== null && (!Number.isSafeInteger(agentId) || agentId <= 0)) {
+        return res.status(400).json({ message: 'Choose an active support agent' });
+    }
+
+    try {
+        // The user must exist, be an agent and still be active
+        if (agentId !== null) {
+            const [agents] = await db.query('SELECT ID, ROLE, IS_ACTIVE FROM USERS WHERE ID = ?', [agentId]);
+
+            if (agents.length === 0 || agents[0].ROLE !== 'agent' || !agents[0].IS_ACTIVE) {
+                return res.status(400).json({ message: 'Choose an active support agent' });
+            }
+        }
+
+        const ticket = await findTicket(id);
+
+        if (!ticket) {
+            return res.status(404).json({ message: 'Ticket not found' });
+        }
+
+        await db.query('UPDATE TICKETS SET ASSIGNED_TO = ? WHERE ID = ?', [agentId, id]);
+
+        await logActivity(
+            req.user.id,
+            'TICKET_ASSIGNED',
+            agentId ? `Ticket #${id} assigned to user #${agentId}` : `Ticket #${id} unassigned`,
+            req.ip
+        );
+
+        return res.status(200).json({
+            message: 'Ticket assigned',
+            data: { id, agentId }
+        });
+    } catch (error) {
+        return res.status(500).json({ message: 'Database error' });
+    }
+};
+
 module.exports = {
     createTicket,
     getTickets,
@@ -350,5 +399,6 @@ module.exports = {
     addReply,
     updateStatus,
     updatePriority,
+    assignTicket,
     findTicket
 };
