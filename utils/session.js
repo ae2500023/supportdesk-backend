@@ -44,6 +44,17 @@ const clearSessionCookie = (res) => {
     });
 };
 
+// This cookie is not secret, the page reads it with JavaScript to paint the right
+// colours before the API answers, so httpOnly is off on purpose.
+const setThemeCookie = (res, theme) => {
+    res.cookie('theme', theme, {
+        maxAge: 365 * 24 * 60 * 60 * 1000,
+        sameSite: 'lax',
+        secure: process.env.COOKIE_SECURE === 'true',
+        httpOnly: false
+    });
+};
+
 // Deleting the row is what really logs the user out, even if the cookie is kept
 const deleteSession = async (sessionId) => {
     await db.query('DELETE FROM SESSIONS WHERE ID = ?', [sessionId]);
@@ -58,6 +69,7 @@ module.exports = {
     createSession,
     setSessionCookie,
     clearSessionCookie,
+    setThemeCookie,
     deleteSession,
     deleteExpiredSessions
 };

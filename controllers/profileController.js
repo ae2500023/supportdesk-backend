@@ -1,6 +1,7 @@
 const bcrypt = require('bcrypt');
 const { db } = require('../db');
 const { logActivity } = require('../utils/activityLog');
+const { setThemeCookie } = require('../utils/session');
 const {
     sanitizeInput,
     validateEmail,
@@ -120,8 +121,31 @@ const changePassword = async (req, res) => {
     }
 };
 
+// Saves the light or dark theme of the logged in user
+const updateTheme = async (req, res) => {
+    const { theme } = req.body || {};
+
+    // Only the two allowed values are accepted
+    const allowedThemes = ['light', 'dark'];
+    if (!allowedThemes.includes(theme)) {
+        return res.status(400).json({ message: "Theme must be 'light' or 'dark'" });
+    }
+
+    try {
+        await db.query('UPDATE USERS SET THEME = ? WHERE ID = ?', [theme, req.user.id]);
+
+        // Also keep it in the theme cookie so the page can use it straight away
+        setThemeCookie(res, theme);
+
+        return res.status(200).json({ message: 'Theme saved', data: { theme } });
+    } catch (error) {
+        return res.status(500).json({ message: 'Database error' });
+    }
+};
+
 module.exports = {
     getProfile,
     updateProfile,
-    changePassword
+    changePassword,
+    updateTheme
 };
