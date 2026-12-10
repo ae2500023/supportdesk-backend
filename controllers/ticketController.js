@@ -1,5 +1,6 @@
 const { db } = require('../db');
 const { STATUSES, PRIORITIES, canSeeTicket } = require('../utils/ticketRules');
+const { logActivity } = require('../utils/activityLog');
 
 // A customer opens a new support ticket
 const createTicket = async (req, res) => {
@@ -252,10 +253,102 @@ const addReply = async (req, res) => {
     }
 };
 
+// Change the status of a ticket
+const updateStatus = async (req, res) => {
+    const id = Number(req.params.id);
+
+    if (!Number.isSafeInteger(id) || id <= 0) {
+        return res.status(400).json({ message: 'Invalid ticket ID' });
+    }
+
+    const { status } = req.body || {};
+
+    if (typeof status !== 'string' || !STATUSES.includes(status)) {
+        return res.status(400).json({ message: 'Status must be one of: ' + STATUSES.join(', ') });
+    }
+
+    try {
+        const ticket = await findTicket(id);
+
+        if (!ticket) {
+            return res.status(404).json({ message: 'Ticket not found' });
+        }
+
+        if (!canSeeTicket(req.user, ticket)) {
+            return res.status(403).json({ message: 'You cannot change this ticket' });
+        }
+
+        // Customers can only close a ticket after it was resolved, staff can set any status
+        if (req.user.role === 'user') {
+            if (status !== 'Closed' || ticket.STATUS !== 'Resolved') {
+                return res.status(403).json({ message: 'You can close a ticket once it is resolved' });
+            }
+        }
+
+        if (ticket.STATUS === status) {
+            return res.status(400).json({ message: 'Ticket already has this status' });
+        }
+
+        await db.query('UPDATE TICKETS SET STATUS = ? WHERE ID = ?', [status, id]);
+
+        // Only staff changes are logged
+        if (req.user.role !== 'user') {
+            await logActivity(req.user.id, 'TICKET_STATUS', `Ticket #${id} set to ${status}`, req.ip);
+        }
+
+        return res.status(200).json({
+            message: 'Status updated',
+            data: { id, status }
+        });
+    } catch (error) {
+        return res.status(500).json({ message: 'Database error' });
+    }
+};
+
+// Change the priority of a ticket, staff only (the route uses verifyStaff)
+const updatePriority = async (req, res) => {
+    const id = Number(req.params.id);
+
+    if (!Number.isSafeInteger(id) || id <= 0) {
+        return res.status(400).json({ message: 'Invalid ticket ID' });
+    }
+
+    const { priority } = req.body || {};
+
+    if (typeof priority !== 'string' || !PRIORITIES.includes(priority)) {
+        return res.status(400).json({ message: 'Priority must be one of: ' + PRIORITIES.join(', ') });
+    }
+
+    try {
+        const ticket = await findTicket(id);
+
+        if (!ticket) {
+            return res.status(404).json({ message: 'Ticket not found' });
+        }
+
+        if (!canSeeTicket(req.user, ticket)) {
+            return res.status(403).json({ message: 'You cannot change this ticket' });
+        }
+
+        await db.query('UPDATE TICKETS SET PRIORITY = ? WHERE ID = ?', [priority, id]);
+
+        await logActivity(req.user.id, 'TICKET_PRIORITY', `Ticket #${id} priority set to ${priority}`, req.ip);
+
+        return res.status(200).json({
+            message: 'Priority updated',
+            data: { id, priority }
+        });
+    } catch (error) {
+        return res.status(500).json({ message: 'Database error' });
+    }
+};
+
 module.exports = {
     createTicket,
     getTickets,
     getTicketById,
     addReply,
+    updateStatus,
+    updatePriority,
     findTicket
 };

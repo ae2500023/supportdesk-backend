@@ -1,6 +1,6 @@
 const express = require('express');
-const { createTicket, getTickets, getTicketById, addReply } = require('../controllers/ticketController');
-const { verifySession } = require('../middlewares/authMiddlewares');
+const { createTicket, getTickets, getTicketById, addReply, updateStatus, updatePriority } = require('../controllers/ticketController');
+const { verifySession, verifyStaff } = require('../middlewares/authMiddlewares');
 
 const ticketRouter = express.Router();
 
@@ -9,5 +9,7 @@ ticketRouter.post('/', verifySession, createTicket);
 ticketRouter.get('/', verifySession, getTickets);
 ticketRouter.get('/:id', verifySession, getTicketById);
 ticketRouter.post('/:id/replies', verifySession, addReply);
+ticketRouter.put('/:id/status', verifySession, updateStatus);
+ticketRouter.put('/:id/priority', verifySession, verifyStaff, updatePriority);
 
 module.exports = ticketRouter;
