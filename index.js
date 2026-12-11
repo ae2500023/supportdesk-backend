@@ -5,6 +5,7 @@ const authRouter = require('./routes/authRoutes');
 const profileRouter = require('./routes/profileRoutes');
 const categoryRouter = require('./routes/categoryRoutes');
 const ticketRouter = require('./routes/ticketRoutes');
+const notificationRouter = require('./routes/notificationRoutes');
 
 // Create an instance of the Express application
 const app = express();
@@ -26,6 +27,7 @@ app.use('/auth', authRouter);
 app.use('/profile', profileRouter);
 app.use('/categories', categoryRouter);
 app.use('/tickets', ticketRouter);
+app.use('/notifications', notificationRouter);
 
 module.exports = {
   app,
