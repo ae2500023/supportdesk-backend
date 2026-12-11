@@ -1,6 +1,7 @@
 const { db } = require('../db');
 const { STATUSES, PRIORITIES, canSeeTicket } = require('../utils/ticketRules');
 const { logActivity } = require('../utils/activityLog');
+const { createNotification } = require('../utils/notify');
 
 // A customer opens a new support ticket
 const createTicket = async (req, res) => {
@@ -244,6 +245,13 @@ const addReply = async (req, res) => {
         // Touch UPDATED_AT so the ticket moves to the top of the lists, which are sorted by it
         await db.query('UPDATE TICKETS SET UPDATED_AT = NOW() WHERE ID = ?', [id]);
 
+        // Tell the other side, never the person who wrote the reply
+        if (req.user.role === 'user') {
+            await createNotification(ticket.ASSIGNED_TO, id, `New reply from the customer on ticket #${id}`);
+        } else {
+            await createNotification(ticket.USER_ID, id, `Support replied to your ticket #${id}`);
+        }
+
         return res.status(201).json({
             message: 'Reply added',
             data: { id: result.insertId }
@@ -296,6 +304,13 @@ const updateStatus = async (req, res) => {
             await logActivity(req.user.id, 'TICKET_STATUS', `Ticket #${id} set to ${status}`, req.ip);
         }
 
+        // Staff changed it: tell the customer. The customer closed it: tell the assigned agent
+        if (req.user.role === 'user') {
+            await createNotification(ticket.ASSIGNED_TO, id, `Ticket #${id} is now ${status}`);
+        } else {
+            await createNotification(ticket.USER_ID, id, `Ticket #${id} is now ${status}`);
+        }
+
         return res.status(200).json({
             message: 'Status updated',
             data: { id, status }
@@ -333,6 +348,9 @@ const updatePriority = async (req, res) => {
         await db.query('UPDATE TICKETS SET PRIORITY = ? WHERE ID = ?', [priority, id]);
 
         await logActivity(req.user.id, 'TICKET_PRIORITY', `Ticket #${id} priority set to ${priority}`, req.ip);
+
+        // Only staff reach this route, so the customer is the other person
+        await createNotification(ticket.USER_ID, id, `Ticket #${id} priority is now ${priority}`);
 
         return res.status(200).json({
             message: 'Priority updated',
@@ -382,6 +400,9 @@ const assignTicket = async (req, res) => {
             agentId ? `Ticket #${id} assigned to user #${agentId}` : `Ticket #${id} unassigned`,
             req.ip
         );
+
+        // Only the new agent is told, unassigning notifies no one
+        await createNotification(agentId, id, `Ticket #${id} was assigned to you`);
 
         return res.status(200).json({
             message: 'Ticket assigned',
