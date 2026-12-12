@@ -345,6 +345,11 @@ const updatePriority = async (req, res) => {
             return res.status(403).json({ message: 'You cannot change this ticket' });
         }
 
+        // Nothing to change, so no update, log row or notification
+        if (ticket.PRIORITY === priority) {
+            return res.status(400).json({ message: 'Ticket already has this priority' });
+        }
+
         await db.query('UPDATE TICKETS SET PRIORITY = ? WHERE ID = ?', [priority, id]);
 
         await logActivity(req.user.id, 'TICKET_PRIORITY', `Ticket #${id} priority set to ${priority}`, req.ip);
@@ -390,6 +395,19 @@ const assignTicket = async (req, res) => {
 
         if (!ticket) {
             return res.status(404).json({ message: 'Ticket not found' });
+        }
+
+        // Refuse a request that changes nothing (null equals null when both are unassigned)
+        if (ticket.ASSIGNED_TO === agentId) {
+            if (agentId === null) {
+                return res.status(400).json({ message: 'Ticket is already unassigned' });
+            }
+            return res.status(400).json({ message: 'Ticket is already assigned to this agent' });
+        }
+
+        // The customer could have been made an agent later, they must not work on their own ticket
+        if (agentId !== null && agentId === ticket.USER_ID) {
+            return res.status(400).json({ message: 'An agent cannot be assigned their own ticket' });
         }
 
         await db.query('UPDATE TICKETS SET ASSIGNED_TO = ? WHERE ID = ?', [agentId, id]);

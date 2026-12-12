@@ -388,7 +388,7 @@ Success (200):
 ```
 
 Errors:
-- 400: the id is not valid or the priority is not Low, Medium, High or Urgent.
+- 400: the id is not valid, the priority is not Low, Medium, High or Urgent, or the ticket already has this priority.
 - 401: not logged in.
 - 403: `Support staff only` for a customer, or `You cannot change this ticket`.
 - 404: `Ticket not found`.
@@ -410,7 +410,7 @@ Success (200):
 ```
 
 Errors:
-- 400: the id is not valid, or `agentId` is not null and not an active user with the role agent (`Choose an active support agent`).
+- 400: the id is not valid, or `agentId` is not null and not an active user with the role agent (`Choose an active support agent`), the ticket already has that assignment (`Ticket is already assigned to this agent` or `Ticket is already unassigned`), or the agent is the customer who made the ticket (`An agent cannot be assigned their own ticket`).
 - 401: not logged in.
 - 403: `Admins only`.
 - 404: `Ticket not found`.
