@@ -10,7 +10,7 @@ When a user logs in, the server creates a random session ID and stores it in the
 
 The non-sensitive `theme` cookie also exists, so the page can read the theme before the API answers.
 
-Rows that come straight from a database query (profile, tickets, replies, categories, notifications, users, logs) use the upper case column names as JSON keys, for example `ID`, `TITLE` and `CREATED_AT`. Only the `user` object of register, login and `/auth/me`, and the objects in `data` of create and update answers, use lower case keys.
+Rows that come straight from a database query (profile, tickets, replies, categories, notifications, users, logs) use the upper case column names as JSON keys, for example `ID`, `TITLE` and `CREATED_AT`. Anything the code builds itself uses lower case keys: the `user` object of register, login and `/auth/me`, the objects in `data` of create and update answers, and wrapper or count fields such as `unread`, `counts`, `total`, `unassigned`, `ticket` and `replies`.
 
 ## JSON shapes
 

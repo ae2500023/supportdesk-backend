@@ -108,7 +108,7 @@ const loginUser = async (req, res) => {
         const user = rows[0];
 
         // 3. Same message for an unknown email and a wrong password,
-        // so nobody can find out which emails have an account
+        // so the login form does not tell a guesser which part was wrong
         if (!user) {
             await logActivity(null, 'LOGIN_FAILED', 'Wrong email or password for ' + cleanEmail, req.ip);
             return res.status(401).json({ message: 'Invalid email or password.' });
