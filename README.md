@@ -12,11 +12,11 @@ SupportDesk is a small help desk website. Customers open support tickets when th
 
 ## Features
 
-Everyone: sign up, log in with an optional remember me, edit the profile, change the password, choose a light or dark theme.
+Everyone: sign up, log in with an optional remember me, edit the profile, change the password, and choose a light or dark theme.
 
 Customers: create a ticket with a title, description, category and priority, search and filter their own tickets, and reply inside a ticket. They get a notification when support replies or when the status or priority of their ticket changes.
 
-Agents: search and filter the assigned tickets, reply, set the status and set the priority. They get a notification when a ticket is assigned to them, when the customer replies, or when the customer changes the status of their ticket (for example closes it).
+Agents: search and filter the assigned tickets, reply, set the status and set the priority. They get a notification when a ticket is assigned to them, when the customer replies, or when the customer closes the ticket.
 
 Admin: dashboard with ticket counts, assign or unassign tickets, add, rename and delete categories, change user roles, deactivate or reactivate accounts, and view the activity log.
 
