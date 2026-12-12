@@ -5,7 +5,10 @@ const { clearSessionCookie } = require('../utils/session');
 // Always put it first in the route line, before verifyAdmin or verifyStaff.
 const verifySession = async (req, res, next) => {
     const sid = req.cookies.sid;
-    if (!sid) {
+    // Our session IDs are always 64 hex characters from crypto.randomBytes(32).
+    // cookie-parser turns cookies that start with j: into JSON, so anything
+    // that is not a 64 character string cannot be one of ours.
+    if (typeof sid !== 'string' || sid.length !== 64) {
         return res.status(401).json({ message: 'Please log in first' });
     }
 

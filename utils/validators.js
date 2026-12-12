@@ -27,6 +27,8 @@ const validateRequired = (fields, requiredKeys) => {
 
 const validateEmail = (email) => {
     if (!email) return 'Email is required';
+    // EMAIL is VARCHAR(255) in the USERS table
+    if (email.length > 255) return 'Email must be 255 characters or less';
     if (!isValidEmail(email)) return 'Invalid email format';
     return null;
 };

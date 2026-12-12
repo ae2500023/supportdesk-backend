@@ -10,7 +10,7 @@ When a user logs in, the server creates a random session ID and stores it in the
 
 The non-sensitive `theme` cookie also exists, so the page can read the theme before the API answers.
 
-Rows that come straight from a database query (profile, tickets, replies, categories, notifications, users, logs) use the upper case column names as JSON keys, for example `ID`, `TITLE` and `CREATED_AT`. Only the `user` object of register, login and `/auth/me`, and the objects in `data` of create and update answers, use lower case keys.
+Rows that come straight from a database query (profile, tickets, replies, categories, notifications, users, logs) use the upper case column names as JSON keys, for example `ID`, `TITLE` and `CREATED_AT`. Anything the code builds itself uses lower case keys: the `user` object of register, login and `/auth/me`, the objects in `data` of create and update answers, and wrapper or count fields such as `unread`, `counts`, `total`, `unassigned`, `ticket` and `replies`.
 
 ## JSON shapes
 
@@ -29,13 +29,14 @@ Rows that come straight from a database query (profile, tickets, replies, catego
 | --- | --- |
 | 200 | OK |
 | 201 | Created |
-| 400 | Bad input (missing field, wrong type, value not allowed) |
+| 400 | Bad input (missing field, wrong type, value not allowed), or a body that is not valid JSON (`{ "message": "Request body is not valid JSON" }`) |
 | 401 | Not logged in, or the session expired |
 | 403 | Logged in but not allowed, or the account is deactivated |
-| 404 | The item does not exist |
+| 404 | The item does not exist, or the address is not an API route (`{ "message": "Route not found" }`) |
 | 409 | Duplicate (email or category name already used) |
+| 413 | The request body is too large, `{ "message": "Request body is too large" }` |
 | 429 | Too many tries (rate limit on register and login), `{ "message": "Too many attempts, please try again in 15 minutes." }` |
-| 500 | Server or database error, for example `{ "message": "Database error" }` (register and login use `Registration error` and `Login error`), never the raw error |
+| 500 | Server or database error, for example `{ "message": "Database error" }` (register and login use `Registration error` and `Login error`), never the raw error. Errors nothing else caught answer `{ "message": "Server error" }` |
 
 ## Who can call what
 
@@ -69,7 +70,7 @@ Success (201):
 ```
 
 Errors:
-- 400: the username is missing or not 2 to 50 characters, the email is missing or not valid, or the password is not at least 8 characters with an upper case letter, a lower case letter, a number and a special character.
+- 400: the username is missing or not 2 to 50 characters, the email is missing, longer than 255 characters or not valid, or the password is not at least 8 characters with an upper case letter, a lower case letter, a number and a special character.
 - 409: `An account with this email already exists`.
 - 429: too many tries.
 - 500: `Registration error`.
@@ -177,7 +178,7 @@ Success (200):
 ```
 
 Errors:
-- 400: the username is not 2 to 50 characters, or the email is missing or not valid.
+- 400: the username is not 2 to 50 characters, or the email is missing, longer than 255 characters or not valid.
 - 401: not logged in.
 - 409: `This email is already used by another account`.
 
@@ -387,7 +388,7 @@ Success (200):
 ```
 
 Errors:
-- 400: the id is not valid or the priority is not Low, Medium, High or Urgent.
+- 400: the id is not valid, the priority is not Low, Medium, High or Urgent, or the ticket already has this priority.
 - 401: not logged in.
 - 403: `Support staff only` for a customer, or `You cannot change this ticket`.
 - 404: `Ticket not found`.
@@ -409,7 +410,7 @@ Success (200):
 ```
 
 Errors:
-- 400: the id is not valid, or `agentId` is not null and not an active user with the role agent (`Choose an active support agent`).
+- 400: the id is not valid, or `agentId` is not null and not an active user with the role agent (`Choose an active support agent`), the ticket already has that assignment (`Ticket is already assigned to this agent` or `Ticket is already unassigned`), or the agent is the customer who made the ticket (`An agent cannot be assigned their own ticket`).
 - 401: not logged in.
 - 403: `Admins only`.
 - 404: `Ticket not found`.
@@ -594,6 +595,8 @@ Errors:
 
 ### PUT /users/:id/role
 
+Changing the role of an agent to `user` or `admin` also unassigns their open tickets (closed tickets keep the agent).
+
 Request:
 
 ```json
@@ -612,7 +615,7 @@ Errors:
 
 ### PUT /users/:id/status
 
-Deactivates or reactivates an account. Deactivating also deletes all of that user's sessions, so they are logged out at once.
+Deactivates or reactivates an account. Deactivating also deletes all of that user's sessions, so they are logged out at once. It also unassigns their open tickets (closed tickets keep the agent), so the admin can give them to someone else.
 
 Request:
 
