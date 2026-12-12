@@ -103,7 +103,7 @@ A record of important events for the admin: sign-ups, logins, logouts and admin 
 | SESSIONS.USER_ID | USERS(ID) | CASCADE | Deleting a user removes their sessions |
 | TICKETS.USER_ID | USERS(ID) | no action (blocks the delete) | Tickets must not lose their owner |
 | TICKETS.CATEGORY_ID | CATEGORIES(ID) | SET NULL | Deleting a category keeps the tickets |
-| TICKETS.ASSIGNED_TO | USERS(ID) | SET NULL | A ticket becomes unassigned if the agent is removed |
+| TICKETS.ASSIGNED_TO | USERS(ID) | SET NULL | A ticket becomes unassigned if the agent is removed. The app also unassigns open tickets when an agent is deactivated or loses the agent role |
 | REPLIES.TICKET_ID | TICKETS(ID) | CASCADE | Deleting a ticket removes its replies |
 | REPLIES.USER_ID | USERS(ID) | no action (blocks the delete) | Replies must not lose their author |
 | NOTIFICATIONS.USER_ID | USERS(ID) | CASCADE | Notifications go with the user |

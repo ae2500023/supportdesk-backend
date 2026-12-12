@@ -62,6 +62,11 @@ const changeUserRole = async (req, res) => {
             return res.status(404).json({ message: 'User not found' });
         }
 
+        if (role !== 'agent') {
+            // Same idea as deactivating: a user who is no longer an agent cannot keep open tickets
+            await db.query("UPDATE TICKETS SET ASSIGNED_TO = NULL WHERE ASSIGNED_TO = ? AND STATUS <> 'Closed'", [id]);
+        }
+
         await logActivity(req.user.id, 'ROLE_CHANGED', `User #${id} is now ${role}`, req.ip);
 
         return res.status(200).json({
@@ -100,6 +105,9 @@ const changeUserStatus = async (req, res) => {
             // Deleting every session row logs the user out on all devices at once.
             // This is a big reason the sessions live in the database and not in a cookie.
             await db.query('DELETE FROM SESSIONS WHERE USER_ID = ?', [id]);
+
+            // Their open tickets go back to unassigned so the admin can give them to someone else
+            await db.query("UPDATE TICKETS SET ASSIGNED_TO = NULL WHERE ASSIGNED_TO = ? AND STATUS <> 'Closed'", [id]);
         }
 
         const action = isActive ? 'USER_REACTIVATED' : 'USER_DEACTIVATED';

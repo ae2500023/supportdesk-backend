@@ -595,6 +595,8 @@ Errors:
 
 ### PUT /users/:id/role
 
+Changing the role of an agent to `user` or `admin` also unassigns their open tickets (closed tickets keep the agent).
+
 Request:
 
 ```json
@@ -613,7 +615,7 @@ Errors:
 
 ### PUT /users/:id/status
 
-Deactivates or reactivates an account. Deactivating also deletes all of that user's sessions, so they are logged out at once.
+Deactivates or reactivates an account. Deactivating also deletes all of that user's sessions, so they are logged out at once. It also unassigns their open tickets (closed tickets keep the agent), so the admin can give them to someone else.
 
 Request:
 
