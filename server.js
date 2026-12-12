@@ -45,7 +45,15 @@ async function startServer() {
     await createDefaultAdmin();
     await createDefaultCategories();
 
-    app.listen(process.env.PORT, process.env.HOSTNAME, () => {
+    app.listen(process.env.PORT, process.env.HOSTNAME, (error) => {
+      // Express 5 passes an error here, for example when the port is already in use
+      if (error) {
+        console.error('Could not start the server:', error.message);
+        process.exitCode = 1;
+        db.end();
+        return;
+      }
+
       console.log(`Server is running at http://${process.env.HOSTNAME}:${process.env.PORT}`);
     });
   } catch (error) {
