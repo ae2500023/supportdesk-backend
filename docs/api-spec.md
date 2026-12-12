@@ -29,13 +29,14 @@ Rows that come straight from a database query (profile, tickets, replies, catego
 | --- | --- |
 | 200 | OK |
 | 201 | Created |
-| 400 | Bad input (missing field, wrong type, value not allowed) |
+| 400 | Bad input (missing field, wrong type, value not allowed), or a body that is not valid JSON (`{ "message": "Request body is not valid JSON" }`) |
 | 401 | Not logged in, or the session expired |
 | 403 | Logged in but not allowed, or the account is deactivated |
-| 404 | The item does not exist |
+| 404 | The item does not exist, or the address is not an API route (`{ "message": "Route not found" }`) |
 | 409 | Duplicate (email or category name already used) |
+| 413 | The request body is too large, `{ "message": "Request body is too large" }` |
 | 429 | Too many tries (rate limit on register and login), `{ "message": "Too many attempts, please try again in 15 minutes." }` |
-| 500 | Server or database error, for example `{ "message": "Database error" }` (register and login use `Registration error` and `Login error`), never the raw error |
+| 500 | Server or database error, for example `{ "message": "Database error" }` (register and login use `Registration error` and `Login error`), never the raw error. Errors nothing else caught answer `{ "message": "Server error" }` |
 
 ## Who can call what
 
