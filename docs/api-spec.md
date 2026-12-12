@@ -70,7 +70,7 @@ Success (201):
 ```
 
 Errors:
-- 400: the username is missing or not 2 to 50 characters, the email is missing or not valid, or the password is not at least 8 characters with an upper case letter, a lower case letter, a number and a special character.
+- 400: the username is missing or not 2 to 50 characters, the email is missing, longer than 255 characters or not valid, or the password is not at least 8 characters with an upper case letter, a lower case letter, a number and a special character.
 - 409: `An account with this email already exists`.
 - 429: too many tries.
 - 500: `Registration error`.
@@ -178,7 +178,7 @@ Success (200):
 ```
 
 Errors:
-- 400: the username is not 2 to 50 characters, or the email is missing or not valid.
+- 400: the username is not 2 to 50 characters, or the email is missing, longer than 255 characters or not valid.
 - 401: not logged in.
 - 409: `This email is already used by another account`.
 
