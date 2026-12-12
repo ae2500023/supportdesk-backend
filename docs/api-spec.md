@@ -10,6 +10,8 @@ When a user logs in, the server creates a random session ID and stores it in the
 
 The non-sensitive `theme` cookie also exists, so the page can read the theme before the API answers.
 
+Rows that come straight from a database query (profile, tickets, replies, categories, notifications, users, logs) use the upper case column names as JSON keys, for example `ID`, `TITLE` and `CREATED_AT`. Only the `user` object of register, login and `/auth/me`, and the objects in `data` of create and update answers, use lower case keys.
+
 ## JSON shapes
 
 | Type | Shape |
@@ -18,7 +20,8 @@ The non-sensitive `theme` cookie also exists, so the page can read the theme bef
 | List | `{ "status": "success", "results": 2, "data": [ ... ] }` |
 | One item | `{ "data": { ... } }` |
 | Create, update, delete | `{ "message": "...", "data": ... }` (`data` is optional) |
-| Login and `/auth/me` | `{ "message": "...", "user": { "id", "username", "email", "role", "theme" } }` |
+| Register and login | `{ "message": "...", "user": { "id", "username", "email", "role", "theme" } }` (these keys are lower case) |
+| `GET /auth/me` | `{ "user": { "id", "username", "email", "role", "theme" } }` |
 
 ## Status codes
 
@@ -29,10 +32,10 @@ The non-sensitive `theme` cookie also exists, so the page can read the theme bef
 | 400 | Bad input (missing field, wrong type, value not allowed) |
 | 401 | Not logged in, or the session expired |
 | 403 | Logged in but not allowed, or the account is deactivated |
-| 404 | The item does not exist (or the user is not allowed to see it) |
+| 404 | The item does not exist |
 | 409 | Duplicate (email or category name already used) |
-| 429 | Too many tries (rate limit on register and login) |
-| 500 | Server or database error, always `{ "message": "Database error" }` |
+| 429 | Too many tries (rate limit on register and login), `{ "message": "Too many attempts, please try again in 15 minutes." }` |
+| 500 | Server or database error, for example `{ "message": "Database error" }` (register and login use `Registration error` and `Login error`), never the raw error |
 
 ## Who can call what
 
@@ -44,7 +47,7 @@ Rate limiting: only `POST /auth/register` and `POST /auth/login` are limited, to
 
 ### POST /auth/register
 
-Who: anyone. Rate limited.
+Who: anyone. Rate limited. Logs the new user in for this browser session (sets the `sid` cookie without remember me).
 
 Request:
 
@@ -59,17 +62,21 @@ Request:
 Success (201):
 
 ```json
-{ "message": "Account created" }
+{
+  "message": "Account created",
+  "user": { "id": 1, "username": "ali", "email": "ali@example.com", "role": "user", "theme": "light" }
+}
 ```
 
 Errors:
-- 400: a field is missing, the email is not valid, or the password is not at least 8 characters with an upper case letter, a lower case letter, a number and a special character.
-- 409: the email is already registered.
+- 400: the username is missing or not 2 to 50 characters, the email is missing or not valid, or the password is not at least 8 characters with an upper case letter, a lower case letter, a number and a special character.
+- 409: `An account with this email already exists`.
 - 429: too many tries.
+- 500: `Registration error`.
 
 ### POST /auth/login
 
-Who: anyone. Rate limited. Sets the `sid` cookie.
+Who: anyone. Rate limited. Sets the `sid` cookie and the `theme` cookie.
 
 Request:
 
@@ -81,20 +88,23 @@ Request:
 }
 ```
 
+Only a real `true` for `rememberMe` counts as remember me.
+
 Success (200):
 
 ```json
 {
-  "message": "Logged in",
+  "message": "Logged in successfully",
   "user": { "id": 1, "username": "ali", "email": "ali@example.com", "role": "user", "theme": "light" }
 }
 ```
 
 Errors:
-- 400: email or password is missing.
-- 401: wrong email or password.
-- 403: the account is deactivated.
+- 400: `Email and password are required`.
+- 401: `Invalid email or password.` (the same message for an unknown email and a wrong password).
+- 403: `This account has been deactivated. Please contact support.`
 - 429: too many tries.
+- 500: `Login error`.
 
 ### POST /auth/logout
 
@@ -107,7 +117,8 @@ Success (200):
 ```
 
 Errors:
-- 401: not logged in.
+- 401: not logged in or the session expired.
+- 500: `Logout error`.
 
 ### GET /auth/me
 
@@ -117,14 +128,12 @@ Success (200):
 
 ```json
 {
-  "message": "Logged in",
   "user": { "id": 1, "username": "ali", "email": "ali@example.com", "role": "user", "theme": "light" }
 }
 ```
 
 Errors:
-- 401: no cookie, unknown session or expired session.
-- 403: the account is deactivated.
+- 401: `Please log in first` (no cookie) or `Your session has expired, please log in again` (unknown or expired session, or the account was deactivated).
 
 ## Profile
 
@@ -137,18 +146,19 @@ Success (200):
 ```json
 {
   "data": {
-    "id": 1,
-    "username": "ali",
-    "email": "ali@example.com",
-    "role": "user",
-    "theme": "light",
-    "created_at": "2026-12-09T10:00:00.000Z"
+    "ID": 1,
+    "USERNAME": "ali",
+    "EMAIL": "ali@example.com",
+    "ROLE": "user",
+    "THEME": "light",
+    "CREATED_AT": "2026-12-09T10:00:00.000Z"
   }
 }
 ```
 
 Errors:
 - 401: not logged in.
+- 404: `User not found`.
 
 ### PUT /profile
 
@@ -167,13 +177,13 @@ Success (200):
 ```
 
 Errors:
-- 400: a field is missing or the email is not valid.
+- 400: the username is not 2 to 50 characters, or the email is missing or not valid.
 - 401: not logged in.
-- 409: the email belongs to another account.
+- 409: `This email is already used by another account`.
 
 ### PUT /profile/password
 
-Who: logged in. Needs the current password.
+Who: logged in. Needs the current password. Logs the user out of all other devices (their other session rows are deleted).
 
 Request:
 
@@ -188,8 +198,9 @@ Success (200):
 ```
 
 Errors:
-- 400: a field is missing, the new password is too weak, or the current password is wrong.
+- 400: a field is missing, the current password is incorrect, the new password is too weak, or the new password is the same as the current one.
 - 401: not logged in.
+- 404: `User not found`.
 
 ### PUT /profile/theme
 
@@ -213,15 +224,15 @@ Errors:
 
 ## Tickets
 
-Rules: a customer only sees and replies to their own tickets. An agent only sees tickets assigned to them. An admin sees all tickets. A ticket that the user may not see answers 404.
+Rules: a customer only sees and replies to their own tickets. An agent only sees tickets assigned to them. An admin sees all tickets. A ticket the user may not see answers 403 on the single ticket routes, and is left out of the list.
 
 The status flow is Open, In Progress, Resolved, Closed. Priority is Low, Medium, High or Urgent (default Medium).
 
 ### POST /tickets
 
-Who: user (customer).
+Who: user (customer). Agents and admins get 403. The owner of the ticket is the logged in user.
 
-Request:
+Request (`categoryId` and `priority` are optional):
 
 ```json
 {
@@ -235,20 +246,17 @@ Request:
 Success (201):
 
 ```json
-{
-  "message": "Ticket created",
-  "data": { "id": 7, "title": "Cannot reset my password", "status": "Open", "priority": "High" }
-}
+{ "message": "Ticket created", "data": { "id": 7 } }
 ```
 
 Errors:
-- 400: title (max 150 characters) or description is missing, the priority is not allowed, or the category does not exist.
+- 400: the title is not 3 to 150 characters, the description is not 1 to 5000 characters, the priority is not allowed, or the category is unknown.
 - 401: not logged in.
-- 403: the role is not `user`.
+- 403: `Only customers can open tickets`.
 
 ### GET /tickets
 
-Who: logged in. The result depends on the role (own tickets, assigned tickets or all tickets).
+Who: logged in. The result depends on the role (own tickets, assigned tickets or all tickets). Most recently changed first.
 
 Query (all optional): `search` (keyword in the title), `status`, `priority`, `category` (category id).
 
@@ -262,54 +270,65 @@ Success (200):
   "results": 1,
   "data": [
     {
-      "id": 7,
-      "title": "Cannot reset my password",
-      "status": "Open",
-      "priority": "High",
-      "category": "Account",
-      "created_at": "2026-12-09T10:00:00.000Z",
-      "updated_at": "2026-12-09T10:00:00.000Z"
+      "ID": 7,
+      "TITLE": "Cannot reset my password",
+      "PRIORITY": "High",
+      "STATUS": "Open",
+      "CREATED_AT": "2026-12-09T10:00:00.000Z",
+      "UPDATED_AT": "2026-12-09T10:00:00.000Z",
+      "CATEGORY_ID": 2,
+      "CATEGORY_NAME": "Account",
+      "CUSTOMER_NAME": "ali",
+      "AGENT_NAME": null
     }
   ]
 }
 ```
 
 Errors:
-- 400: `status` or `priority` is not an allowed value.
+- 400: `status` or `priority` is not an allowed value, `category` is not a positive number, or `search` is not text.
 - 401: not logged in.
 
 ### GET /tickets/:id
 
-Who: logged in (only if the ticket is visible to them). Returns the ticket with its replies. The ticket page calls this every 5 seconds.
+Who: logged in (only if the ticket is visible to them). Returns the ticket with its replies, oldest reply first. The ticket page calls this every 5 seconds.
 
 Success (200):
 
 ```json
 {
   "data": {
-    "id": 7,
-    "title": "Cannot reset my password",
-    "description": "The reset link says it is expired.",
-    "status": "Open",
-    "priority": "High",
-    "category": "Account",
-    "owner": "ali",
-    "assigned_to": null,
+    "ticket": {
+      "ID": 7,
+      "TITLE": "Cannot reset my password",
+      "DESCRIPTION": "The reset link says it is expired.",
+      "PRIORITY": "High",
+      "STATUS": "Open",
+      "CREATED_AT": "2026-12-09T10:00:00.000Z",
+      "UPDATED_AT": "2026-12-09T10:00:00.000Z",
+      "CATEGORY_ID": 2,
+      "USER_ID": 1,
+      "ASSIGNED_TO": null,
+      "CATEGORY_NAME": "Account",
+      "CUSTOMER_NAME": "ali",
+      "AGENT_NAME": null
+    },
     "replies": [
-      { "id": 1, "user_id": 1, "username": "ali", "message": "Any news?", "created_at": "2026-12-09T11:00:00.000Z" }
+      { "ID": 1, "MESSAGE": "Any news?", "CREATED_AT": "2026-12-09T11:00:00.000Z", "USERNAME": "ali", "ROLE": "user" }
     ]
   }
 }
 ```
 
 Errors:
-- 400: the id is not a positive whole number.
+- 400: `Invalid ticket ID`.
 - 401: not logged in.
-- 404: the ticket does not exist or the user may not see it.
+- 403: `You cannot view this ticket`.
+- 404: `Ticket not found`.
 
 ### POST /tickets/:id/replies
 
-Who: logged in (only on a ticket visible to them). Creates a notification for the other party.
+Who: logged in (only on a ticket visible to them). Creates a notification for the other party (the assigned agent when a customer replies, the customer when staff replies).
 
 Request:
 
@@ -320,18 +339,18 @@ Request:
 Success (201):
 
 ```json
-{ "message": "Reply added", "data": { "id": 2, "ticket_id": 7 } }
+{ "message": "Reply added", "data": { "id": 2 } }
 ```
 
 Errors:
-- 400: the id is not valid or the message is empty.
+- 400: the id is not valid, the message is not 1 to 2000 characters, or the ticket is closed (`This ticket is closed`).
 - 401: not logged in.
-- 403: the ticket is Closed.
-- 404: the ticket does not exist or the user may not see it.
+- 403: `You cannot reply to this ticket`.
+- 404: `Ticket not found`.
 
 ### PUT /tickets/:id/status
 
-Who: agent or admin on any ticket they can see. A customer may only set their own ticket to Closed, and only when it is Resolved. Creates a notification for the other party.
+Who: logged in, on a ticket they can see. Agents and admins can set any status. A customer may only set their own ticket to Closed, and only when it is Resolved. Creates a notification for the other party. Staff changes are written to the activity log.
 
 Request:
 
@@ -346,14 +365,14 @@ Success (200):
 ```
 
 Errors:
-- 400: the status is not Open, In Progress, Resolved or Closed.
+- 400: the status is not Open, In Progress, Resolved or Closed, the id is not valid, or the ticket already has this status.
 - 401: not logged in.
-- 403: the user is not allowed to make this change.
-- 404: the ticket does not exist or the user may not see it.
+- 403: `You cannot change this ticket`, or for a customer `You can close a ticket once it is resolved`.
+- 404: `Ticket not found`.
 
 ### PUT /tickets/:id/priority
 
-Who: agent or admin.
+Who: agent or admin, on a ticket they can see. Creates a notification for the customer.
 
 Request:
 
@@ -368,14 +387,14 @@ Success (200):
 ```
 
 Errors:
-- 400: the priority is not Low, Medium, High or Urgent.
+- 400: the id is not valid or the priority is not Low, Medium, High or Urgent.
 - 401: not logged in.
-- 403: the user is a customer.
-- 404: the ticket does not exist or the user may not see it.
+- 403: `Support staff only` for a customer, or `You cannot change this ticket`.
+- 404: `Ticket not found`.
 
 ### PUT /tickets/:id/assign
 
-Who: admin. Creates a notification for the agent.
+Who: admin. Creates a notification for the agent. Send `"agentId": null` to unassign the ticket.
 
 Request:
 
@@ -386,20 +405,20 @@ Request:
 Success (200):
 
 ```json
-{ "message": "Ticket assigned", "data": { "id": 7, "assigned_to": 3 } }
+{ "message": "Ticket assigned", "data": { "id": 7, "agentId": 3 } }
 ```
 
 Errors:
-- 400: the id is not valid, or `agentId` is not an active user with the role agent.
+- 400: the id is not valid, or `agentId` is not null and not an active user with the role agent (`Choose an active support agent`).
 - 401: not logged in.
-- 403: the user is not an admin.
-- 404: the ticket does not exist.
+- 403: `Admins only`.
+- 404: `Ticket not found`.
 
 ## Categories
 
 ### GET /categories
 
-Who: logged in.
+Who: logged in. Sorted by name.
 
 Success (200):
 
@@ -408,10 +427,10 @@ Success (200):
   "status": "success",
   "results": 4,
   "data": [
-    { "id": 1, "name": "General" },
-    { "id": 2, "name": "Account" },
-    { "id": 3, "name": "Billing" },
-    { "id": 4, "name": "Technical" }
+    { "ID": 2, "NAME": "Account" },
+    { "ID": 3, "NAME": "Billing" },
+    { "ID": 1, "NAME": "General" },
+    { "ID": 4, "NAME": "Technical" }
   ]
 }
 ```
@@ -436,10 +455,10 @@ Success (201):
 ```
 
 Errors:
-- 400: the name is missing or longer than 100 characters.
+- 400: the name is missing or not 2 to 100 characters.
 - 401: not logged in.
-- 403: the user is not an admin.
-- 409: the name already exists.
+- 403: `Admins only`.
+- 409: `This category already exists`.
 
 ### PUT /categories/:id
 
@@ -460,9 +479,9 @@ Success (200):
 Errors:
 - 400: the id or name is not valid.
 - 401: not logged in.
-- 403: the user is not an admin.
-- 404: the category does not exist.
-- 409: the name already exists.
+- 403: `Admins only`.
+- 404: `Category not found`.
+- 409: `This category already exists`.
 
 ### DELETE /categories/:id
 
@@ -477,8 +496,8 @@ Success (200):
 Errors:
 - 400: the id is not valid.
 - 401: not logged in.
-- 403: the user is not an admin.
-- 404: the category does not exist.
+- 403: `Admins only`.
+- 404: `Category not found`.
 
 ## Notifications
 
@@ -486,7 +505,7 @@ Pages call `GET /notifications?unread=true` every 10 seconds to update the unrea
 
 ### GET /notifications
 
-Who: logged in. Returns only the notifications of the current user, newest first. Add `?unread=true` to get only the unread ones.
+Who: logged in. Returns only the newest 30 notifications of the current user, newest first. Add `?unread=true` to get only the unread ones. `unread` in the answer is the number of all unread notifications, even when the list is cut at 30.
 
 Success (200):
 
@@ -494,11 +513,14 @@ Success (200):
 {
   "status": "success",
   "results": 1,
+  "unread": 1,
   "data": [
-    { "id": 12, "ticket_id": 7, "message": "New reply on ticket #7", "is_read": false, "created_at": "2026-12-09T11:05:00.000Z" }
+    { "ID": 12, "TICKET_ID": 7, "MESSAGE": "Support replied to your ticket #7", "IS_READ": 0, "CREATED_AT": "2026-12-09T11:05:00.000Z" }
   ]
 }
 ```
+
+`IS_READ` is 0 or 1 because MySQL stores booleans as numbers.
 
 Errors:
 - 401: not logged in.
@@ -514,9 +536,9 @@ Success (200):
 ```
 
 Errors:
-- 400: the id is not valid.
+- 400: `Invalid notification id`.
 - 401: not logged in.
-- 404: the notification does not exist or belongs to another user.
+- 404: `Notification not found` (it does not exist or belongs to another user).
 
 ### PUT /notifications/read-all
 
@@ -533,29 +555,27 @@ Errors:
 
 ## Admin
 
-All admin routes need a logged in admin. A customer or agent gets 403, and a user who is not logged in gets 401.
+All admin routes need a logged in admin. A customer or agent gets 403 (`Admins only`), and a user who is not logged in gets 401.
 
 ### GET /dashboard/stats
 
-Ticket counts by status, plus the total.
+Ticket counts by status, the total, and the number of tickets nobody is assigned to (closed tickets are not counted as unassigned).
 
 Success (200):
 
 ```json
 {
   "data": {
+    "counts": { "Open": 8, "In Progress": 6, "Resolved": 4, "Closed": 2 },
     "total": 20,
-    "open": 8,
-    "inProgress": 6,
-    "resolved": 4,
-    "closed": 2
+    "unassigned": 5
   }
 }
 ```
 
 ### GET /users
 
-Query (optional): `search` (username or email), `role` (`user`, `agent` or `admin`).
+Query (optional): `search` (username or email), `role` (`user`, `agent` or `admin`). Newest accounts first. The password is never sent.
 
 Success (200):
 
@@ -564,13 +584,13 @@ Success (200):
   "status": "success",
   "results": 1,
   "data": [
-    { "id": 1, "username": "ali", "email": "ali@example.com", "role": "user", "is_active": true, "created_at": "2026-12-09T10:00:00.000Z" }
+    { "ID": 1, "USERNAME": "ali", "EMAIL": "ali@example.com", "ROLE": "user", "IS_ACTIVE": 1, "CREATED_AT": "2026-12-09T10:00:00.000Z" }
   ]
 }
 ```
 
 Errors:
-- 400: `role` is not an allowed value.
+- 400: `Role must be user, agent or admin`.
 
 ### PUT /users/:id/role
 
@@ -587,8 +607,8 @@ Success (200):
 ```
 
 Errors:
-- 400: the id is not valid or the role is not `user`, `agent` or `admin`.
-- 404: the user does not exist.
+- 400: the id is not valid, the role is not `user`, `agent` or `admin`, or the admin tries to change their own role.
+- 404: `User not found`.
 
 ### PUT /users/:id/status
 
@@ -603,18 +623,20 @@ Request:
 Success (200):
 
 ```json
-{ "message": "User deactivated", "data": { "id": 3, "is_active": false } }
+{ "message": "User deactivated", "data": { "id": 3, "isActive": false } }
 ```
 
+Reactivating answers `User reactivated`.
+
 Errors:
-- 400: the id is not valid, `isActive` is not true or false, or the admin tries to deactivate their own account.
-- 404: the user does not exist.
+- 400: the id is not valid, `isActive` is not true or false, or the admin tries to change their own status.
+- 404: `User not found`.
 
 ### GET /logs
 
-Activity logs: sign-ups, login success and failure with IP address and time, logouts and admin actions. Newest first.
+Activity logs: sign-ups, login success and failure with IP address and time, logouts and admin actions. Newest first, at most 200 rows.
 
-Query (optional): `action` (for example `login_failed`).
+Query (optional): `action`, one action name in upper case (for example `LOGIN_FAILED`). The actions are REGISTER, LOGIN_SUCCESS, LOGIN_FAILED, LOGIN_BLOCKED, LOGOUT, PASSWORD_CHANGED, TICKET_STATUS, TICKET_PRIORITY, TICKET_ASSIGNED, ROLE_CHANGED, USER_DEACTIVATED, USER_REACTIVATED, CATEGORY_ADDED, CATEGORY_RENAMED and CATEGORY_DELETED.
 
 Success (200):
 
@@ -623,10 +645,12 @@ Success (200):
   "status": "success",
   "results": 1,
   "data": [
-    { "id": 30, "user_id": 1, "action": "login_success", "details": "ali@example.com", "ip_address": "127.0.0.1", "created_at": "2026-12-09T10:05:00.000Z" }
+    { "ID": 30, "ACTION": "LOGIN_SUCCESS", "DETAILS": "Logged in", "IP_ADDRESS": "127.0.0.1", "CREATED_AT": "2026-12-09T10:05:00.000Z", "USERNAME": "ali" }
   ]
 }
 ```
 
+`USERNAME` is null when the log row has no user (a failed login with an unknown email).
+
 Errors:
-- 400: `action` is longer than 50 characters.
+- 400: `Action can only have letters and underscores`.

@@ -91,7 +91,7 @@ A record of important events for the admin: sign-ups, logins, logouts and admin 
 | --- | --- | --- | --- |
 | ID | INT | primary key, auto increment | Log id |
 | USER_ID | INT | null, foreign key to USERS(ID) | Who did it (empty for a failed login with an unknown email) |
-| ACTION | VARCHAR(50) | not null | What happened, for example `login_failed` |
+| ACTION | VARCHAR(50) | not null | What happened, for example `LOGIN_FAILED` |
 | DETAILS | VARCHAR(255) | null | Extra text |
 | IP_ADDRESS | VARCHAR(45) | null | IP address of the request |
 | CREATED_AT | DATETIME | default current timestamp | When it happened |
