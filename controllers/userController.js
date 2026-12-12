@@ -24,7 +24,8 @@ const getUsers = async (req, res) => {
             query += ' AND ROLE = ?';
             params.push(role);
         }
-        query += ' ORDER BY CREATED_AT DESC';
+        // Newest users first, the ID breaks ties inside the same second
+        query += ' ORDER BY CREATED_AT DESC, ID DESC';
 
         const [rows] = await db.query(query, params);
 

@@ -136,8 +136,8 @@ const getTickets = async (req, res) => {
             params.push(categoryId);
         }
 
-        // Most recently changed tickets first
-        query += ' ORDER BY TICKETS.UPDATED_AT DESC';
+        // Most recently changed tickets first, the ID breaks ties inside the same second
+        query += ' ORDER BY TICKETS.UPDATED_AT DESC, TICKETS.ID DESC';
 
         const [rows] = await db.query(query, params);
 
